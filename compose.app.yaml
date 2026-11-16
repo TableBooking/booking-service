@@ -1,0 +1,33 @@
+services:
+  migrate:
+    build: .
+    image: restaurant-booking-service:dev
+    command: ["node", "dist/database/migrate.js"]
+    environment:
+      DATABASE_URL: postgresql://booking:booking_dev@postgres:5432/booking_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+  booking:
+    build: .
+    image: restaurant-booking-service:dev
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://booking:booking_dev@postgres:5432/booking_db
+      RABBITMQ_URL: amqp://restaurant:restaurant_dev@rabbitmq:5672
+      JWT_PUBLIC_KEY_PATH: /run/secrets/auth-public.pem
+      PORT: 3004
+    volumes:
+      - type: bind
+        source: ${JWT_PUBLIC_KEY_PATH:-./keys/auth-public.pem}
+        target: /run/secrets/auth-public.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    ports: ["127.0.0.1:3004:3004"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped

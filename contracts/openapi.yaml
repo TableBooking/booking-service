@@ -1,0 +1,404 @@
+openapi: 3.0.3
+info:
+  title: Booking Service — V2 contract snapshot
+  version: 2.0.0
+  description: Snapshot of booking endpoints from the team restaurant-api-v2.yaml;
+    shared contracts remain authoritative.
+servers:
+  - url: http://localhost:3004
+paths:
+  /api/bookings:
+    post:
+      tags:
+        - Booking
+      summary: Tạo yêu cầu đặt bàn bất đồng bộ, cần Idempotency-Key
+      operationId: booking_15_post
+      x-implementation: existing
+      x-roles: CUSTOMER|STAFF|MANAGER
+      responses:
+        "202":
+          description: Chỉ tiếp nhận bất đồng bộ, KHÔNG đồng nghĩa xác nhận đặt bàn hoặc
+            hủy thành công
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingReceipt"
+        "400":
+          description: Dữ liệu sai
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Xung đột trạng thái/trùng bàn
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+          description: Một key / một payload / một customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookingInput"
+  /api/bookings/mine:
+    get:
+      tags:
+        - Booking
+      summary: Liệt kê đặt bàn của tài khoản hiện tại
+      operationId: booking_16_get
+      x-implementation: existing
+      x-roles: CUSTOMER|STAFF|MANAGER
+      responses:
+        "200":
+          description: Thành công; xem schema phản hồi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingList"
+        "400":
+          description: Dữ liệu sai
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Xung đột trạng thái/trùng bàn
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+  /api/bookings/{id}:
+    get:
+      tags:
+        - Booking
+      summary: Chi tiết đặt bàn, kiểm tra ownership
+      operationId: booking_17_get
+      x-implementation: existing
+      x-roles: CUSTOMER|STAFF|MANAGER
+      responses:
+        "200":
+          description: Thành công; xem schema phản hồi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+        "400":
+          description: Dữ liệu sai
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Xung đột trạng thái/trùng bàn
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: &a1
+            type: string
+            example: 11111111-1111-4111-8111-111111111111
+            format: uuid
+  /api/bookings/{id}/cancellation-requests:
+    post:
+      tags:
+        - Booking
+      summary: Gửi yêu cầu hủy, chưa hủy ngay
+      operationId: booking_18_post
+      x-implementation: existing
+      x-roles: CUSTOMER|STAFF|MANAGER
+      responses:
+        "202":
+          description: Chỉ tiếp nhận bất đồng bộ, KHÔNG đồng nghĩa xác nhận đặt bàn hoặc
+            hủy thành công
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CancellationReceipt"
+        "400":
+          description: Dữ liệu sai
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Xung đột trạng thái/trùng bàn
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: *a1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelInput"
+  /api/bookings/commands/{commandId}:
+    get:
+      tags:
+        - Booking
+      summary: Xem kết quả xử lý yêu cầu hủy
+      operationId: booking_19_get
+      x-implementation: existing
+      x-roles: CUSTOMER|STAFF|MANAGER
+      responses:
+        "200":
+          description: Thành công; xem schema phản hồi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CancellationCommand"
+        "400":
+          description: Dữ liệu sai
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Xung đột trạng thái/trùng bàn
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: commandId
+          in: path
+          required: true
+          schema: *a1
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+          example: CONFLICT
+        message:
+          type: string
+          example: Trạng thái đặt bàn đã thay đổi
+        correlationId: *a1
+        details:
+          type: object
+          additionalProperties: true
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - correlationId
+    PageMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+          example: 1
+          minimum: 1
+        limit:
+          type: integer
+          example: 20
+          minimum: 1
+        total:
+          type: integer
+          example: 1
+          minimum: 0
+        totalPages:
+          type: integer
+          example: 1
+          minimum: 0
+      additionalProperties: false
+      required:
+        - page
+        - limit
+        - total
+        - totalPages
+    BookingInput:
+      type: object
+      properties:
+        slotId:
+          type: string
+          example: 2026-11-10-dinner
+          pattern: ^\d{4}-\d{2}-\d{2}-(lunch|dinner)$
+        partySize:
+          type: integer
+          example: 4
+          minimum: 1
+          maximum: 12
+        note:
+          type: string
+          example: Gần cửa sổ
+        contactPhone:
+          type: string
+          example: 900000000
+      additionalProperties: false
+      required:
+        - slotId
+        - partySize
+    BookingReceipt:
+      type: object
+      properties:
+        bookingId: *a1
+        processingStatus:
+          type: string
+          example: QUEUED
+          enum:
+            - QUEUED
+        createdAt: &a2
+          type: string
+          example: 2026-11-10T11:30:00+07:00
+          format: date-time
+      additionalProperties: false
+      required:
+        - bookingId
+        - processingStatus
+    Booking:
+      type: object
+      properties:
+        bookingId: *a1
+        customerId: *a1
+        slotId:
+          type: string
+          example: 2026-11-10-dinner
+        partySize:
+          type: integer
+          example: 4
+          minimum: 1
+        note:
+          type: string
+          example: Gần cửa sổ
+        state:
+          type: string
+          example: REQUESTED
+          enum:
+            - REQUESTED
+            - CONFIRMED
+            - REJECTED
+            - CANCELLED
+            - CHECKED_IN
+            - SEATED
+            - COMPLETED
+            - NO_SHOW
+          nullable: true
+        version:
+          type: integer
+          example: 2
+          minimum: 0
+        tableId:
+          type: string
+          example: T02
+        createdAt: *a2
+        updatedAt: *a2
+      additionalProperties: false
+      required:
+        - bookingId
+        - customerId
+        - slotId
+        - partySize
+        - state
+        - version
+    BookingList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Booking"
+        meta:
+          $ref: "#/components/schemas/PageMeta"
+      additionalProperties: false
+      required:
+        - data
+        - meta
+    CancelInput:
+      type: object
+      properties:
+        reason:
+          type: string
+          example: Đổi lịch
+      additionalProperties: false
+    CancellationReceipt:
+      type: object
+      properties:
+        commandId: *a1
+        bookingId: *a1
+        status:
+          type: string
+          example: PENDING
+          enum:
+            - PENDING
+      additionalProperties: false
+      required:
+        - commandId
+        - bookingId
+        - status
+    CancellationCommand:
+      type: object
+      properties:
+        commandId: *a1
+        bookingId: *a1
+        status:
+          type: string
+          example: ACCEPTED
+          enum:
+            - PENDING
+            - ACCEPTED
+            - REJECTED
+        reason:
+          type: string
+          example: Đã quá giờ cho phép hủy
+        createdAt: *a2
+        resolvedAt: *a2
+      additionalProperties: false
+      required:
+        - commandId
+        - bookingId
+        - status

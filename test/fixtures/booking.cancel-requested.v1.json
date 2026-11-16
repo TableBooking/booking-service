@@ -1,0 +1,14 @@
+{
+  "eventId": "6f72539a-8e42-488d-94df-42bd1b1cb4f1",
+  "schemaVersion": 1,
+  "aggregateId": "6e74a0a8-213c-47f8-8cce-f72f24407d94",
+  "occurredAt": "2026-11-15T11:00:00Z",
+  "producer": "booking-service",
+  "correlationId": "d4e7e5a7-5baf-4cc8-b894-21568b37e10a",
+  "eventType": "booking.cancel-requested.v1",
+  "data": {
+    "commandId": "fc4b5b45-bc14-4bce-bd79-6fb4ab81d32a",
+    "customerId": "f6c2ae37-417c-4c08-9fb9-a13fe5c6797f",
+    "reason": "Changed plans"
+  }
+}

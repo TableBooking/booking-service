@@ -1,0 +1,10 @@
+# Use with compose.dev.yaml and compose.app.yaml, loading the generated Docker env file last.
+services:
+  booking:
+    environment:
+      RABBITMQ_URL: ${RABBITMQ_URL:?Load infrastructure/generated/booking.docker.env with --env-file}
+    networks: [default, restaurant_backend]
+networks:
+  restaurant_backend:
+    external: true
+    name: ${RABBITMQ_NETWORK:-restaurant-backend}
