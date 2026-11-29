@@ -264,6 +264,12 @@ components:
     BookingInput:
       type: object
       properties:
+        requestedTableIds:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 200 }
+          minItems: 1
+          maxItems: 12
+          uniqueItems: true
         slotId:
           type: string
           example: 2026-11-10-dinner
@@ -303,6 +309,18 @@ components:
     Booking:
       type: object
       properties:
+        depositRequired:
+          type: boolean
+          description: New reservations require a paid deposit before staff confirmation.
+        requestedTableIds:
+          type: array
+          items: { type: string }
+        tableIds:
+          type: array
+          items: { type: string }
+        contactPhone:
+          type: string
+          maxLength: 30
         bookingId: *a1
         customerId: *a1
         slotId:

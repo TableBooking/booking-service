@@ -130,6 +130,14 @@ describe('Booking service — PostgreSQL + RabbitMQ', () => {
     expectHttpContract('Error', (await get(`/api/bookings/${id}`, token(otherId)).expect(404)).body);
   });
 
+  it('propagates the Gateway request ID through the response and durable outbox event', async () => {
+    const gatewayId = randomUUID();
+    const response = await create().set('X-Request-Id', gatewayId).expect(202);
+    expect(response.headers['x-correlation-id']).toBe(gatewayId);
+    const event = await db.query('SELECT payload FROM outbox_events WHERE aggregate_id=$1', [response.body.bookingId]);
+    expect(event.rows[0].payload.correlationId).toBe(gatewayId);
+  });
+
   it('accepts party size 12 and rejects missing keys, invalid DTOs, unknown ownership fields and dates', async () => {
     await create(randomUUID(), { slotId: futureSlot(), partySize: 12 }).expect(202);
     await request(app.getHttpServer()).post('/api/bookings').set('Authorization', `Bearer ${token()}`)

@@ -7,6 +7,8 @@ export interface BookingRow {
   slot_id: string; party_size: number; note: string; payload_hash: string;
   processing_status: 'QUEUED' | 'PROCESSED' | 'FAILED'; created_at: Date;
   state?: BookingState | null; aggregate_version?: number | null; table_id?: string | null; updated_at?: Date | null;
+  requested_table_ids?: string[]; table_ids?: string[];
+  deposit_required?: boolean;
 }
 
 export interface CommandRow {
@@ -18,7 +20,10 @@ export function bookingResponse(row: BookingRow) {
   return {
     bookingId: row.id, customerId: row.customer_id, slotId: row.slot_id,
     partySize: row.party_size, note: row.note, state: row.state ?? null,
+    ...(row.deposit_required === undefined ? {} : { depositRequired: row.deposit_required }),
+    ...(row.contact_phone == null ? {} : { contactPhone: row.contact_phone }),
     version: row.aggregate_version ?? 0,
+    requestedTableIds: row.requested_table_ids ?? [], tableIds: row.table_ids ?? (row.table_id ? [row.table_id] : []),
     ...(row.table_id == null ? {} : { tableId: row.table_id }),
     createdAt: row.created_at.toISOString(),
     ...(row.updated_at == null ? {} : { updatedAt: row.updated_at.toISOString() }),

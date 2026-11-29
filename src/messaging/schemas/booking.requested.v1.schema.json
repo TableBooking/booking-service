@@ -75,6 +75,21 @@
         },
         "contactPhone": {
           "type": "string"
+        },
+        "requestedTableIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "\\S"
+          },
+          "maxItems": 12,
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "depositRequired": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false

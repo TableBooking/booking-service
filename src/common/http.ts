@@ -39,7 +39,8 @@ export class ApiExceptionFilter implements ExceptionFilter {
 
 export function configureHttp(app: INestApplication): void {
   app.use((request: AuthenticatedRequest, response: Response, next: NextFunction) => {
-    const supplied = request.headers['x-correlation-id'];
+    const gatewayId = request.headers['x-request-id'];
+    const supplied = typeof gatewayId === 'string' && isUUID(gatewayId) ? gatewayId : request.headers['x-correlation-id'];
     request.correlationId = typeof supplied === 'string' && isUUID(supplied) ? supplied.toLowerCase() : randomUUID();
     response.setHeader('X-Correlation-Id', request.correlationId);
     next();

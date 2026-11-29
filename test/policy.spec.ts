@@ -23,6 +23,12 @@ describe('Booking input policy', () => {
     expect(() => validateSlot('2096-02-29-lunch', 'Asia/Ho_Chi_Minh')).not.toThrow();
   });
 
+  it('includes seating preferences in idempotency while canonicalizing table order', () => {
+    expect(payloadHash({...base,requestedTableIds:['T01','T02']})).toBe(payloadHash({...base,requestedTableIds:['T02','T01']}));
+    expect(payloadHash({...base,requestedTableIds:['T01']})).not.toBe(payloadHash({...base,requestedTableIds:['T02']}));
+    expect(payloadHash({...base,requestedTableIds:['T01']})).not.toBe(payloadHash(base));
+  });
+
   it('compares dates in the restaurant timezone at the UTC date boundary', () => {
     const now = new Date('2026-11-15T18:00:00Z');
     expect(() => validateSlot('2026-11-15-dinner', 'Asia/Ho_Chi_Minh', now)).toThrow();

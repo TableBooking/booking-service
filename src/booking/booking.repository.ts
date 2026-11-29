@@ -5,7 +5,7 @@ import { DomainEvent } from '../messaging/events';
 import { BookingQueryDto, CreateBookingDto } from './dto';
 import { BookingRow, CommandRow } from './types';
 
-const BOOKING_SELECT = `SELECT r.*, p.state, p.aggregate_version, p.table_id, p.updated_at
+const BOOKING_SELECT = `SELECT r.*, p.state, p.aggregate_version, p.table_id, p.table_ids, p.updated_at
   FROM booking_requests r LEFT JOIN booking_projection p ON p.booking_id=r.id`;
 
 @Injectable()
@@ -19,10 +19,10 @@ export class BookingRepository {
 
   async insertRequest(tx: PoolClient, id: string, customerId: string, email: string, dto: CreateBookingDto, key: string, hash: string) {
     const result = await tx.query<BookingRow>(`INSERT INTO booking_requests
-      (id,customer_id,contact_email,contact_phone,slot_id,party_size,note,idempotency_key,payload_hash)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
+      (id,customer_id,contact_email,contact_phone,slot_id,party_size,note,idempotency_key,payload_hash,requested_table_ids,deposit_required)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,TRUE)
       ON CONFLICT(customer_id,idempotency_key) DO NOTHING RETURNING *`,
-    [id, customerId, email, dto.contactPhone ?? null, dto.slotId, dto.partySize, dto.note ?? '', key, hash]);
+    [id, customerId, email, dto.contactPhone ?? null, dto.slotId, dto.partySize, dto.note ?? '', key, hash, dto.requestedTableIds ?? []]);
     return result.rows[0] as BookingRow | undefined;
   }
 

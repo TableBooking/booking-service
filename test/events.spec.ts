@@ -24,6 +24,16 @@ describe('V2 event contracts', () => {
     expect(() => validateEvent(event)).not.toThrow();
   });
 
+  it('validates seating preferences and multi-table lifecycle allocations', () => {
+    const input = { customerId, email: 'guest@example.test', slotId: futureSlot(), partySize: 6 };
+    expect(() => newEvent(REQUESTED, randomUUID(), {...input, requestedTableIds:['T01','T02']}, correlationId)).not.toThrow();
+    for (const requestedTableIds of [[],['T01','T01'],[''],[1],null]) {
+      expect(() => newEvent(REQUESTED, randomUUID(), {...input, requestedTableIds}, correlationId)).toThrow();
+    }
+    const event = stateEvent(randomUUID());
+    expect(() => parseLifecycleEvent(Buffer.from(JSON.stringify({...event,data:{...event.data,tableIds:['T01','T02']}})))).not.toThrow();
+  });
+
   it('rejects renamed data.email, unknown fields and party size 13', () => {
     const input = { customerId, email: 'guest@example.test', slotId: futureSlot(), partySize: 4 };
     for (const data of [{ ...input, email: undefined, contactEmail: input.email }, { ...input, partySize: 13 }, { ...input, tableId: 'T01' }]) {

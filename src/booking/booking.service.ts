@@ -48,8 +48,9 @@ export class BookingService {
       }
       const event = newEvent(REQUESTED, id, {
         customerId: user.id, email: user.email!, slotId: dto.slotId,
-        partySize: dto.partySize, note: dto.note ?? '',
+        partySize: dto.partySize, note: dto.note ?? '', depositRequired: true,
         ...(dto.contactPhone === undefined ? {} : { contactPhone: dto.contactPhone }),
+        ...(dto.requestedTableIds === undefined ? {} : { requestedTableIds: dto.requestedTableIds }),
       }, correlationId);
       await this.repository.enqueue(tx, event);
       return receipt(inserted);

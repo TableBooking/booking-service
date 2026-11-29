@@ -6,6 +6,7 @@ export function payloadHash(dto: CreateBookingDto): string {
   return createHash('sha256').update(JSON.stringify({
     slotId: dto.slotId, partySize: dto.partySize,
     note: dto.note ?? '', contactPhone: dto.contactPhone ?? null,
+    ...(dto.requestedTableIds?.length ? { requestedTableIds: [...dto.requestedTableIds].sort() } : {}),
   })).digest('hex');
 }
 

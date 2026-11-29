@@ -66,7 +66,7 @@ Snapshot 5 endpoint từ OpenAPI chung: [contracts/openapi.yaml](./contracts/ope
 - Kiểm tra ngày lịch thật và ngày không trước ngày hiện tại theo `Asia/Ho_Chi_Minh`. Operations xác nhận giờ bắt đầu, slot active, deadline và chỗ trống, kể cả slot cùng ngày.
 - `Idempotency-Key` bắt buộc, dài 8–128 ký tự. Unique theo `(customerId,key)`, SHA-256 của payload chuẩn hóa, cùng payload trả lại nguyên receipt; khác payload trả `409 IDEMPOTENCY_CONFLICT`. Retry sau khi xử lý hoặc sau ngày đặt vẫn dùng receipt cũ.
 - Query `state` nhận một trạng thái lifecycle; `page >= 1`, `1 <= limit <= 100` (giới hạn vận hành), mặc định 1/20. Sắp xếp `created_at DESC,id DESC` ổn định.
-- Không có quyền đọc/hủy trả 404. Error envelope: `{code,message,correlationId,details?}`. Nhận/trả `X-Correlation-Id` UUID; tự tạo nếu thiếu hoặc sai, truyền tiếp vào event/log.
+- Không có quyền đọc/hủy trả 404. Error envelope: `{code,message,correlationId,details?}`. Ưu tiên `X-Request-Id` UUID từ Gateway, sau đó `X-Correlation-Id`; tự tạo nếu thiếu hoặc sai, trả `X-Correlation-Id` và truyền vào event/log.
 - Database tạm thời mất kết nối trả 503. Readiness vẫn 200 khi broker mất kết nối vì HTTP có thể ghi DB/outbox; trường `messaging` là `recovering`.
 
 ## Persistence và messaging
@@ -94,6 +94,8 @@ Booking phát `booking.requested.v1` và `booking.cancel-requested.v1`. **Operat
 JSON Schema gốc được chép nguyên vào [src/messaging/schemas/](./src/messaging/schemas/). Event envelope giữ `data.email`, `aggregateId`, `aggregateVersion` theo hợp đồng; producer lifecycle được kiểm tra là `operations-service`. Database lưu `contact_email`/`aggregate_version`, HTTP trả `version`. Fixture bàn giao cả bốn event: [test/fixtures/](./test/fixtures/).
 
 ## Broker dùng chung từ Infrastructure
+
+Chạy `npm run platform:up` trong [Infrastructure](../infrastructure/PLATFORM.md) để build web-client và đủ sáu backend, chia sẻ public key Auth, chạy migration/seed trên database local riêng và dùng broker chung. Web ở `http://127.0.0.1:5174`, Gateway ở `http://127.0.0.1:8081`, email demo ở `http://127.0.0.1:8025`. `npm run platform:smoke` kiểm tra đăng nhập, lifecycle, Tracking, Notification và Mailpit thật. Không cần chạy Compose riêng bên dưới trong chế độ này.
 
 Repository [infrastructure](../infrastructure/README.md) đã có broker với toàn bộ queue, retry/DLQ và tài khoản riêng cho từng service. Chạy `npm run up` trong repository đó trước. Không cần chạy broker riêng của Booking khi dùng broker chung.
 
@@ -158,3 +160,7 @@ Unit/contract tests kiểm tra hash, ngày/đổi ngày theo timezone, producer/
 Các ca tích hợp gồm 5 response schema OpenAPI, pending reads, JWT/ownership, validation, pagination, idempotency đồng thời, rollback outbox, create/cancel sát nhau, duplicate/out-of-order, accepted/rejected cancellation, mandatory returns, confirmed persistent publish, retry/DLQ, lỗi database và ngắt/khôi phục TCP tới broker. Tests không dừng broker/container của dự án khác.
 
 Đã kiểm tra Booking thật qua RabbitMQ dùng chung, với harness mô phỏng Operations phát kết quả để xác nhận projection/cancellation và backlog độc lập của Tracking/Notification. Chưa có E2E xuyên Auth/Gateway/Operations/Tracking/Notification thật; cần JWT public key của Auth và mã nguồn các service còn lại để kiểm tra toàn bộ lifecycle khi tích hợp.
+
+## Đặt cọc
+
+Migration 003 thêm `deposit_required` (false cho dữ liệu cũ). Booking mới lưu true và phát `depositRequired:true` trong `booking.requested.v1`. Response chi tiết/danh sách có `depositRequired`. Booking không tính hoặc tự xác nhận tiền: Payment tạo cọc/QR; Operations chỉ cho confirm sau PAID. Xem [quy trình liên service](../payment-service/docs/deposit-flow.md).

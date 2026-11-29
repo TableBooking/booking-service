@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsIn, IsInt, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsInt, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { BookingState, STATES } from './types';
 
 const present = (_object: unknown, value: unknown) => value !== undefined;
@@ -18,6 +18,10 @@ export class CreateBookingDto {
 
   @ValidateIf(present) @IsString() @MaxLength(30)
   contactPhone?: string;
+
+  @ValidateIf(present) @IsArray() @ArrayMinSize(1) @ArrayMaxSize(12) @ArrayUnique()
+  @IsString({ each: true }) @Matches(/\S/, { each: true }) @MaxLength(200, { each: true })
+  requestedTableIds?: string[];
 }
 
 export class CancelDto {

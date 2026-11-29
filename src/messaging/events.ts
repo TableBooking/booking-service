@@ -20,6 +20,8 @@ export interface StateData {
   previousState: BookingState | null; state: BookingState; customerId: string;
   email: string; slotId: string; partySize: number; actorId: string;
   tableId?: string | null; reason?: string | null; commandId?: string;
+  tableIds?: string[];
+  slotStartsAt?: string;
 }
 export interface RejectionData { commandId: string; customerId: string; reason: string }
 export type LifecycleEvent =

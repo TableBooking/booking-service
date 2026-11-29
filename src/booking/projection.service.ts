@@ -18,12 +18,12 @@ export class ProjectionService {
         throw new Error('Lifecycle event does not match a local booking owner');
       }
       if (event.eventType === STATE_CHANGED) {
-        await tx.query(`INSERT INTO booking_projection(booking_id,customer_id,state,aggregate_version,table_id,updated_at)
-          VALUES($1,$2,$3,$4,$5,$6)
+        await tx.query(`INSERT INTO booking_projection(booking_id,customer_id,state,aggregate_version,table_id,updated_at,table_ids)
+          VALUES($1,$2,$3,$4,$5,$6,$7)
           ON CONFLICT(booking_id) DO UPDATE SET state=EXCLUDED.state,
-            aggregate_version=EXCLUDED.aggregate_version,table_id=EXCLUDED.table_id,updated_at=EXCLUDED.updated_at
+            aggregate_version=EXCLUDED.aggregate_version,table_id=EXCLUDED.table_id,updated_at=EXCLUDED.updated_at,table_ids=EXCLUDED.table_ids
           WHERE booking_projection.aggregate_version < EXCLUDED.aggregate_version`,
-        [event.aggregateId, event.data.customerId, event.data.state, event.aggregateVersion, event.data.tableId ?? null, event.occurredAt]);
+        [event.aggregateId, event.data.customerId, event.data.state, event.aggregateVersion, event.data.tableId ?? null, event.occurredAt,event.data.tableIds ?? (event.data.tableId ? [event.data.tableId] : [])]);
         await tx.query("UPDATE booking_requests SET processing_status='PROCESSED' WHERE id=$1", [event.aggregateId]);
       }
       const commandId = event.data.commandId;
