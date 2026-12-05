@@ -164,3 +164,9 @@ Các ca tích hợp gồm 5 response schema OpenAPI, pending reads, JWT/ownershi
 ## Đặt cọc
 
 Migration 003 thêm `deposit_required` (false cho dữ liệu cũ). Booking mới lưu true và phát `depositRequired:true` trong `booking.requested.v1`. Response chi tiết/danh sách có `depositRequired`. Booking không tính hoặc tự xác nhận tiền: Payment tạo cọc/QR; Operations chỉ cho confirm sau PAID. Xem [quy trình liên service](../payment-service/docs/deposit-flow.md).
+
+## Shared contracts (1.0.0)
+
+Event validation và các kiểu event dùng `@tablebooking/contracts` từ https://github.com/TableBooking/shared-contracts. Gói được khóa tại `vendor/tablebooking-contracts-1.0.0.tgz` và package-lock.json để `npm ci`/Docker build độc lập, không cần source của service khác hoặc GitHub token trong image. Commit cả file vendor khi bàn giao.
+
+Schema JSON còn trong repo là snapshot cũ; runtime event validator đã chuyển sang package. Sửa schema tại shared-contracts, chạy tests, phát hành phiên bản mới rồi nâng từng service theo kế hoạch consumer trước producer. Không sửa snapshot local để thay đổi wire contract. Quyền JWT/ownership, kiểm tra producer, state machine và outbox/inbox vẫn do service này xử lý.

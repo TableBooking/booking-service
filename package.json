@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "description": "NestJS booking requests, cancellation commands and lifecycle projections",
-  "engines": { "node": ">=22.19" },
+  "engines": {
+    "node": ">=22.19"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node --env-file-if-exists=.env dist/main.js",
@@ -19,6 +21,7 @@
     "@nestjs/common": "^11.1.0",
     "@nestjs/core": "^11.1.0",
     "@nestjs/platform-express": "^11.1.0",
+    "@tablebooking/contracts": "file:vendor/tablebooking-contracts-1.0.0.tgz",
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1",
     "amqplib": "^0.10.9",
