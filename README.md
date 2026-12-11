@@ -9,7 +9,8 @@ Yêu cầu Node.js 22.19+ và Docker Compose v2. Các lệnh chạy từ thư m�
 ```powershell
 npm ci
 Copy-Item .env.example .env
-docker compose -f compose.dev.yaml up -d --wait
+# Điền DATABASE_URL bằng URI PostgreSQL Supabase (Direct/Session pooler 5432).
+docker compose -f compose.dev.yaml up -d --wait rabbitmq
 npm run build
 npm run migrate
 ```
@@ -26,7 +27,7 @@ npm run start:dev
 
 - HTTP: `http://localhost:3004`.
 - Liveness: `GET /health`; readiness: `GET /health/ready` kiểm tra schema/database.
-- PostgreSQL dev: `localhost:5544`, database/user `booking_db`/`booking`.
+- Database ứng dụng: PostgreSQL Supabase, schema mặc định `booking`. PostgreSQL dev `localhost:5544` chỉ dùng khi kiểm thử độc lập.
 - RabbitMQ dev: `localhost:5684`; management: `http://localhost:15684`.
 - Các cổng dev chỉ bind localhost; credentials mẫu nằm trong Compose và `.env.example`, phải thay khi triển khai thật.
 
@@ -95,14 +96,13 @@ JSON Schema gốc được chép nguyên vào [src/messaging/schemas/](./src/mes
 
 ## Broker dùng chung từ Infrastructure
 
-Chạy `npm run platform:up` trong [Infrastructure](../infrastructure/PLATFORM.md) để build web-client và đủ sáu backend, chia sẻ public key Auth, chạy migration/seed trên database local riêng và dùng broker chung. Web ở `http://127.0.0.1:5174`, Gateway ở `http://127.0.0.1:8081`, email demo ở `http://127.0.0.1:8025`. `npm run platform:smoke` kiểm tra đăng nhập, lifecycle, Tracking, Notification và Mailpit thật. Không cần chạy Compose riêng bên dưới trong chế độ này.
+Điền `BOOKING_DATABASE_URL` và `PAYMENT_DATABASE_URL` vào `infrastructure/generated/platform/settings.env`, rồi chạy `npm run platform:up` trong [Infrastructure](../infrastructure/PLATFORM.md) để build web-client và đủ sáu backend, chia sẻ public key Auth, chạy migration và dùng broker chung. Booking/Payment dùng Supabase; các service còn lại giữ database local. Web ở `http://127.0.0.1:5174`, Gateway ở `http://127.0.0.1:8081`, email demo ở `http://127.0.0.1:8025`. `npm run platform:smoke` kiểm tra đăng nhập, lifecycle, Tracking, Notification và Mailpit thật. Không cần chạy Compose riêng bên dưới trong chế độ này.
 
 Repository [infrastructure](../infrastructure/README.md) đã có broker với toàn bộ queue, retry/DLQ và tài khoản riêng cho từng service. Chạy `npm run up` trong repository đó trước. Không cần chạy broker riêng của Booking khi dùng broker chung.
 
 Nếu Booking chạy trên host, nạp cấu hình local `.env` và file kết nối được tạo bởi Infrastructure theo thứ tự này:
 
 ```powershell
-docker compose -f compose.dev.yaml up -d --wait postgres
 node --env-file=.env --env-file=../infrastructure/generated/booking.host.env dist/main.js
 ```
 
@@ -111,14 +111,16 @@ Nếu Booking chạy bằng Docker, [compose.infrastructure.yaml](./compose.infr
 ```powershell
 docker compose --env-file .env --env-file ../infrastructure/generated/booking.docker.env `
   -f compose.dev.yaml -f compose.app.yaml -f compose.infrastructure.yaml `
-  up -d --build --wait postgres migrate booking
+  up -d --build --wait migrate booking
 ```
 
-Các lệnh trên chạy trong thư mục Booking sau khi chuẩn bị public key và migration theo hướng dẫn local. Khi image đã được build, có thể dùng `--no-build`. Chỉ khởi động `postgres`, `migrate`, `booking` để không tạo thêm broker riêng. Không commit/copy nội dung file kết nối vào source; mỗi service chỉ nhận file credentials của chính mình.
+Các lệnh trên chạy trong thư mục Booking sau khi chuẩn bị public key và URI Supabase theo hướng dẫn local. Khi image đã được build, có thể dùng `--no-build`. Chỉ khởi động `migrate`, `booking` khi dùng broker chung. Không commit/copy nội dung file kết nối vào source; mỗi service chỉ nhận file credentials của chính mình.
 
 ## Cấu hình
 
 Xem [.env.example](./.env.example). Biến bắt buộc: `DATABASE_URL`, `RABBITMQ_URL`, `JWT_PUBLIC_KEY_PATH`. Key RSA tối thiểu 2048 bit. Các mặc định:
+
+`DATABASE_URL` là URI PostgreSQL trong Supabase → Connect, dùng Direct hoặc Session pooler (5432). Runtime và migration dùng cùng cấu hình, tự bật TLS xác minh đầy đủ; từ chối Transaction pooler (6543) vì migration dùng session advisory lock. `DB_SCHEMA` mặc định `booking` trên Supabase; migration tạo schema và lịch sử riêng. Nếu tái sử dụng project riêng đã có bảng trong `public`, đặt `DB_SCHEMA=public`. `DB_SSL_CA_PATH` tùy chọn trỏ tới CA tải từ Database Settings; Compose mount file host này vào cả migration và runtime. URL-encode password, giữ URI/certificate ngoài Git. Đổi URI không tự sao chép dữ liệu local sang Supabase.
 
 | Biến | Mặc định |
 | --- | --- |
@@ -137,7 +139,7 @@ Migration là lệnh riêng `npm run migrate`, không tự chạy khi HTTP khở
 Sau khi cấu hình public key trong `.env`:
 
 ```powershell
-docker compose -f compose.dev.yaml -f compose.app.yaml up -d --build --wait
+docker compose -f compose.dev.yaml -f compose.app.yaml up -d --build --wait rabbitmq migrate booking
 ```
 
 Container migration chạy trước container HTTP; image chạy bằng user `node`, public key mount read-only, healthcheck dùng `/health/ready`. Cấu hình Compose này chỉ dành cho chạy độc lập local. Người 1 tích hợp image/Dockerfile, biến môi trường, public key và route `/api/bookings/**` vào hạ tầng chung. Khi triển khai thật cần DB role có quyền tối thiểu, broker credentials/vhost riêng, HTTPS tại Gateway và tag image theo commit.

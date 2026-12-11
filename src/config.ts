@@ -1,5 +1,6 @@
 import { createPublicKey, KeyObject } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { databaseConnection } from './database/connection';
 
 export const CONFIG = Symbol('BOOKING_CONFIG');
 
@@ -33,11 +34,8 @@ export function loadSettings(env: NodeJS.ProcessEnv = process.env): Settings {
     }
     return value;
   };
-  const databaseUrl = required('DATABASE_URL');
+  const databaseUrl = databaseConnection(env).url;
   const rabbitmqUrl = required('RABBITMQ_URL');
-  if (!['postgres:', 'postgresql:'].includes(new URL(databaseUrl).protocol)) {
-    throw new Error('DATABASE_URL must use PostgreSQL');
-  }
   if (!['amqp:', 'amqps:'].includes(new URL(rabbitmqUrl).protocol)) {
     throw new Error('RABBITMQ_URL must use AMQP');
   }
