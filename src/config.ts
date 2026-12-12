@@ -1,5 +1,6 @@
 import { createPublicKey, KeyObject } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { databaseConnection } from './database/connection';
 
 export const CONFIG = Symbol('BOOKING_CONFIG');
 
@@ -33,11 +34,8 @@ export function loadSettings(env: NodeJS.ProcessEnv = process.env): Settings {
     }
     return value;
   };
-  const databaseUrl = required('DATABASE_URL');
+  const databaseUrl = databaseConnection(env).url;
   const rabbitmqUrl = required('RABBITMQ_URL');
-  if (!['postgres:', 'postgresql:'].includes(new URL(databaseUrl).protocol)) {
-    throw new Error('DATABASE_URL must use PostgreSQL');
-  }
   if (!['amqp:', 'amqps:'].includes(new URL(rabbitmqUrl).protocol)) {
     throw new Error('RABBITMQ_URL must use AMQP');
   }
@@ -49,7 +47,7 @@ export function loadSettings(env: NodeJS.ProcessEnv = process.env): Settings {
   new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format();
   return {
     service: env.SERVICE ?? 'booking-service',
-    port: integer('PORT', 3004, 1, 65535),
+    port: integer('PORT', 3002, 1, 65535),
     databaseUrl, rabbitmqUrl, jwtPublicKey, timezone,
     jwtIssuer: env.JWT_ISSUER ?? 'restaurant-auth',
     jwtAudience: env.JWT_AUDIENCE ?? 'restaurant-api',

@@ -9,7 +9,8 @@ Yêu cầu Node.js 22.19+ và Docker Compose v2. Các lệnh chạy từ thư m�
 ```powershell
 npm ci
 Copy-Item .env.example .env
-docker compose -f compose.dev.yaml up -d --wait
+# Điền DATABASE_URL bằng URI PostgreSQL Supabase (Direct/Session pooler 5432).
+docker compose -f compose.dev.yaml up -d --wait rabbitmq
 npm run build
 npm run migrate
 ```
@@ -24,9 +25,9 @@ npm run start:dev
 
 Để thử độc lập khi chưa có Auth, chạy `npm run dev:token`, đặt `JWT_PUBLIC_KEY_PATH=./keys/dev-public.pem` trong `.env`, rồi khởi động service. Script tạo public key và in token CUSTOMER có hạn 2 giờ; private key chỉ tồn tại trong bộ nhớ của script. Mỗi lần chạy tạo một cặp khóa mới, cần restart service và dùng token mới. Tiện ích này chỉ dành cho môi trường phát triển; môi trường tích hợp dùng public key/token của Auth.
 
-- HTTP: `http://localhost:3004`.
+- HTTP: `http://localhost:3002` (Tracking dùng cổng `3004`).
 - Liveness: `GET /health`; readiness: `GET /health/ready` kiểm tra schema/database.
-- PostgreSQL dev: `localhost:5544`, database/user `booking_db`/`booking`.
+- Database ứng dụng: PostgreSQL Supabase, schema mặc định `booking`. PostgreSQL dev `localhost:5544` chỉ dùng khi kiểm thử độc lập.
 - RabbitMQ dev: `localhost:5684`; management: `http://localhost:15684`.
 - Các cổng dev chỉ bind localhost; credentials mẫu nằm trong Compose và `.env.example`, phải thay khi triển khai thật.
 
@@ -42,9 +43,9 @@ $body = @{
   partySize = 4
   note = 'Gần cửa sổ'
 } | ConvertTo-Json
-$receipt = Invoke-RestMethod http://localhost:3004/api/bookings -Method Post `
+$receipt = Invoke-RestMethod http://localhost:3002/api/bookings -Method Post `
   -Headers $headers -ContentType application/json -Body $body
-Invoke-RestMethod "http://localhost:3004/api/bookings/$($receipt.bookingId)" -Headers $headers
+Invoke-RestMethod "http://localhost:3002/api/bookings/$($receipt.bookingId)" -Headers $headers
 ```
 
 Trả `202 / QUEUED` nghĩa là đã ghi nhận yêu cầu. Trước khi có event Operations, GET trả `state: null`, `version: 0`, chưa có `tableId`. Client polling GET để đọc trạng thái tiếp theo.
@@ -95,14 +96,13 @@ JSON Schema gốc được chép nguyên vào [src/messaging/schemas/](./src/mes
 
 ## Broker dùng chung từ Infrastructure
 
-Chạy `npm run platform:up` trong [Infrastructure](../infrastructure/PLATFORM.md) để build web-client và đủ sáu backend, chia sẻ public key Auth, chạy migration/seed trên database local riêng và dùng broker chung. Web ở `http://127.0.0.1:5174`, Gateway ở `http://127.0.0.1:8081`, email demo ở `http://127.0.0.1:8025`. `npm run platform:smoke` kiểm tra đăng nhập, lifecycle, Tracking, Notification và Mailpit thật. Không cần chạy Compose riêng bên dưới trong chế độ này.
+Điền URI Supabase của sáu service và hai URI migrator của Tracking/Notification vào `infrastructure/generated/platform/settings.env` theo [ENVIRONMENT.md](../infrastructure/ENVIRONMENT.md), rồi chạy `npm run platform:up` trong [Infrastructure](../infrastructure/PLATFORM.md) để build web-client và sáu backend, chia sẻ public key Auth, chạy migration và dùng broker chung. Toàn bộ database ứng dụng dùng Supabase. Web ở `http://127.0.0.1:5174`, Gateway ở `http://127.0.0.1:8081`, email demo ở `http://127.0.0.1:8025`. Chỉ chạy `platform:smoke` trên môi trường Sandbox riêng. Không cần chạy Compose riêng bên dưới trong chế độ này.
 
 Repository [infrastructure](../infrastructure/README.md) đã có broker với toàn bộ queue, retry/DLQ và tài khoản riêng cho từng service. Chạy `npm run up` trong repository đó trước. Không cần chạy broker riêng của Booking khi dùng broker chung.
 
 Nếu Booking chạy trên host, nạp cấu hình local `.env` và file kết nối được tạo bởi Infrastructure theo thứ tự này:
 
 ```powershell
-docker compose -f compose.dev.yaml up -d --wait postgres
 node --env-file=.env --env-file=../infrastructure/generated/booking.host.env dist/main.js
 ```
 
@@ -111,18 +111,20 @@ Nếu Booking chạy bằng Docker, [compose.infrastructure.yaml](./compose.infr
 ```powershell
 docker compose --env-file .env --env-file ../infrastructure/generated/booking.docker.env `
   -f compose.dev.yaml -f compose.app.yaml -f compose.infrastructure.yaml `
-  up -d --build --wait postgres migrate booking
+  up -d --build --wait migrate booking
 ```
 
-Các lệnh trên chạy trong thư mục Booking sau khi chuẩn bị public key và migration theo hướng dẫn local. Khi image đã được build, có thể dùng `--no-build`. Chỉ khởi động `postgres`, `migrate`, `booking` để không tạo thêm broker riêng. Không commit/copy nội dung file kết nối vào source; mỗi service chỉ nhận file credentials của chính mình.
+Các lệnh trên chạy trong thư mục Booking sau khi chuẩn bị public key và URI Supabase theo hướng dẫn local. Khi image đã được build, có thể dùng `--no-build`. Chỉ khởi động `migrate`, `booking` khi dùng broker chung. Không commit/copy nội dung file kết nối vào source; mỗi service chỉ nhận file credentials của chính mình.
 
 ## Cấu hình
 
 Xem [.env.example](./.env.example). Biến bắt buộc: `DATABASE_URL`, `RABBITMQ_URL`, `JWT_PUBLIC_KEY_PATH`. Key RSA tối thiểu 2048 bit. Các mặc định:
 
+`DATABASE_URL` là URI PostgreSQL trong Supabase → Connect, dùng Direct hoặc Session pooler (5432). Runtime và migration dùng cùng cấu hình, tự bật TLS xác minh đầy đủ; từ chối Transaction pooler (6543) vì migration dùng session advisory lock. `DB_SCHEMA` mặc định `booking` trên Supabase; migration tạo schema và lịch sử riêng. Nếu tái sử dụng project riêng đã có bảng trong `public`, đặt `DB_SCHEMA=public`. `DB_SSL_CA_PATH` tùy chọn trỏ tới CA tải từ Database Settings; Compose mount file host này vào cả migration và runtime. URL-encode password, giữ URI/certificate ngoài Git. Đổi URI không tự sao chép dữ liệu local sang Supabase.
+
 | Biến | Mặc định |
 | --- | --- |
-| `SERVICE` / `PORT` | `booking-service` / `3004` |
+| `SERVICE` / `PORT` | `booking-service` / `3002` |
 | `JWT_ISSUER` / `JWT_AUDIENCE` | `restaurant-auth` / `restaurant-api` |
 | `RESTAURANT_TIMEZONE` | `Asia/Ho_Chi_Minh` |
 | `OUTBOX_INTERVAL_MS` / `OUTBOX_BATCH_SIZE` | `1000` / `10` |
@@ -137,7 +139,7 @@ Migration là lệnh riêng `npm run migrate`, không tự chạy khi HTTP khở
 Sau khi cấu hình public key trong `.env`:
 
 ```powershell
-docker compose -f compose.dev.yaml -f compose.app.yaml up -d --build --wait
+docker compose -f compose.dev.yaml -f compose.app.yaml up -d --build --wait rabbitmq migrate booking
 ```
 
 Container migration chạy trước container HTTP; image chạy bằng user `node`, public key mount read-only, healthcheck dùng `/health/ready`. Cấu hình Compose này chỉ dành cho chạy độc lập local. Người 1 tích hợp image/Dockerfile, biến môi trường, public key và route `/api/bookings/**` vào hạ tầng chung. Khi triển khai thật cần DB role có quyền tối thiểu, broker credentials/vhost riêng, HTTPS tại Gateway và tag image theo commit.

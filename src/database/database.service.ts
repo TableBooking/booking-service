@@ -11,7 +11,7 @@ export class Database implements OnApplicationShutdown {
     this.pool = new Pool({
       connectionString: config.databaseUrl,
       max: 10,
-      connectionTimeoutMillis: 3000,
+      connectionTimeoutMillis: 10000,
       idleTimeoutMillis: 30000,
       statement_timeout: 15000,
       application_name: config.service,

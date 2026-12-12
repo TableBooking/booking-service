@@ -18,7 +18,7 @@ export function token(subject: string = customerId, role = 'CUSTOMER', options: 
 
 export function testSettings(databaseUrl: string, rabbitmqUrl: string): Settings {
   return {
-    service: 'booking-service', port: 3004, databaseUrl, rabbitmqUrl,
+    service: 'booking-service', port: 3002, databaseUrl, rabbitmqUrl,
     jwtPublicKey: keys.publicKey, jwtIssuer: 'restaurant-auth', jwtAudience: 'restaurant-api',
     timezone: 'Asia/Ho_Chi_Minh', outboxIntervalMs: 60000, outboxBatchSize: 10,
     rabbitReconnectMs: 100, retryDelayMs: 200, maxRetries: 2, publishTimeoutMs: 2000,

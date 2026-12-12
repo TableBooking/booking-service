@@ -4,10 +4,16 @@ services:
     image: restaurant-booking-service:dev
     command: ["node", "dist/database/migrate.js"]
     environment:
-      DATABASE_URL: postgresql://booking:booking_dev@postgres:5432/booking_db
-    depends_on:
-      postgres:
-        condition: service_healthy
+      DATABASE_URL: ${DATABASE_URL:?Set the Supabase PostgreSQL URI in .env}
+      DB_SCHEMA: ${DB_SCHEMA:-booking}
+      DB_SSL_CA_PATH: ${DB_SSL_CA_PATH:+/run/secrets/database-ca}
+    volumes:
+      - type: bind
+        source: ${DB_SSL_CA_PATH:-./keys}
+        target: /run/secrets/database-ca
+        read_only: true
+        bind:
+          create_host_path: false
   booking:
     build: .
     image: restaurant-booking-service:dev
@@ -15,18 +21,26 @@ services:
       - path: .env
         required: false
     environment:
-      DATABASE_URL: postgresql://booking:booking_dev@postgres:5432/booking_db
+      DATABASE_URL: ${DATABASE_URL:?Set the Supabase PostgreSQL URI in .env}
+      DB_SCHEMA: ${DB_SCHEMA:-booking}
+      DB_SSL_CA_PATH: ${DB_SSL_CA_PATH:+/run/secrets/database-ca}
       RABBITMQ_URL: amqp://restaurant:restaurant_dev@rabbitmq:5672
       JWT_PUBLIC_KEY_PATH: /run/secrets/auth-public.pem
-      PORT: 3004
+      PORT: 3002
     volumes:
+      - type: bind
+        source: ${DB_SSL_CA_PATH:-./keys}
+        target: /run/secrets/database-ca
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: ${JWT_PUBLIC_KEY_PATH:-./keys/auth-public.pem}
         target: /run/secrets/auth-public.pem
         read_only: true
         bind:
           create_host_path: false
-    ports: ["127.0.0.1:3004:3004"]
+    ports: ["127.0.0.1:3002:3002"]
     depends_on:
       migrate:
         condition: service_completed_successfully

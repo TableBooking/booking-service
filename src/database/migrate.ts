@@ -2,11 +2,17 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Pool } from 'pg';
+import { databaseConnection } from './connection';
 
-export async function migrate(pool: Pool, directory = join(__dirname, '../../migrations')): Promise<void> {
+export async function migrate(pool: Pool, directory = join(__dirname, '../../migrations'), schema?: string): Promise<void> {
+  if (schema && !/^[a-z_][a-z0-9_]{0,62}$/.test(schema)) throw new Error('Invalid DB_SCHEMA');
   const client = await pool.connect();
   try {
     await client.query('SELECT pg_advisory_lock(82400341)');
+    if (schema) {
+      await client.query(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);
+      await client.query(`SET search_path TO "${schema}"`);
+    }
     await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
       name TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )`);
@@ -37,9 +43,9 @@ export async function migrate(pool: Pool, directory = join(__dirname, '../../mig
 }
 
 if (require.main === module) {
-  if (!process.env.DATABASE_URL) throw new Error('Missing DATABASE_URL');
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 });
-  migrate(pool).catch(() => {
+  const connection = databaseConnection();
+  const pool = new Pool({ connectionString: connection.url, connectionTimeoutMillis: 10000 });
+  migrate(pool, undefined, connection.schema).catch(() => {
     console.error('Database migration failed; verify database connectivity and migration history');
     process.exitCode = 1;
   }).finally(() => pool.end());
